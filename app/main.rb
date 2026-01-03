@@ -1,2 +1,5 @@
 # TODO: Uncomment the code below to pass the first stage
-command = gets
+
+$stdout.print("$ ")
+command = gets().chomp
+$stdout.puts("#{command}: command not found")
