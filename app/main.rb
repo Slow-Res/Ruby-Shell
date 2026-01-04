@@ -17,5 +17,6 @@ loop do
   $stdout.print("$ ")
   $stdout.flush
   command = gets().chomp
+  exit if command == "exit"
   $stdout.puts("#{command}: command not found")
 end
