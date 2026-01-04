@@ -1,5 +1,3 @@
-#!/usr/bin/env ruby
-
 def handle_interrupt
   Signal.trap("INT") do
     $stdout.print("\nAre you sure you want to exit? (y/n) ")
@@ -50,7 +48,7 @@ def start_repl
     $stdout.write("$ ")
     $stdout.flush
 
-    input = gets
+    input = $stdin.gets
     exit if input.nil?
 
     command, *args = input.chomp.split(" ")
@@ -61,7 +59,7 @@ def start_repl
     if command_runner
       command_runner.call(*args)
     elsif path = find_executable(command)
-      system(path, *args)
+      system(command, *args)
     else
       $stderr.puts("#{command}: command not found")
     end
