@@ -13,13 +13,21 @@ Signal.trap("INT") do
 end
 
 BUILTINS = {
-  "exit" => -> (code = 0) { exit code.to_i },
-  "echo" => -> (*args) { puts args.join(" ") },
-  "type" => -> (command) {
+  nil => -> (code = 0) { exit code.to_i },
+  "exit" => ->(code = 0) { exit code.to_i },
+  "echo" => ->(*args) { puts args.join(" ") },
+  "type" => ->(command) {
     if BUILTINS.key?(command)
       puts "#{command} is a shell builtin"
     else
-      puts "#{command}: not found"
+      path = ENV['PATH'].split(File::PATH_SEPARATOR)
+      bin = path.map { |dir| File.join(dir, command) }
+                .find { |path| File.executable?(path) && !File.directory?(path) }
+      if bin
+        $stdout.puts "#{command} is #{bin}"
+      else
+        $stderr.puts("#{command}: command not found")
+      end
     end
   }
 }
@@ -28,8 +36,7 @@ loop do
   $stdout.write("$ ")
   $stdout.flush
 
-  command, *args = gets.chomp.split(" ")
-
+  command, *args = gets.to_s.chomp.split(" ")
   builtin = BUILTINS[command]
   if builtin
     builtin.call(*args)
