@@ -13,10 +13,17 @@ Signal.trap("INT") do
   end
 end
 
+def exit(args = nil)
+  Kernel.exit
+end
+def echo(msg)
+  $stdout.puts(msg)
+end
+
 loop do
   $stdout.print("$ ")
   $stdout.flush
-  command = gets().chomp
-  exit if command == "exit"
-  $stdout.puts("#{command}: command not found")
+  input = gets()
+  command, args = input.chomp.split(' ', 2)
+  send(command, args) rescue $stdout.puts("#{command}: command not found")
 end
