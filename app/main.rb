@@ -47,7 +47,7 @@ end
 
 def start_repl
   loop do
-    $stdout.puts("$ ")
+    $stdout.write("$ ")
     $stdout.flush
 
     input = gets
