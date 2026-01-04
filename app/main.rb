@@ -26,7 +26,7 @@ BUILTINS = {
       if bin
         $stdout.puts "#{command} is #{bin}"
       else
-        $stderr.puts("#{command}: command not found")
+        $stderr.puts("#{command}: not found")
       end
     end
   }
