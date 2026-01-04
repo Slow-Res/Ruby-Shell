@@ -1,5 +1,21 @@
-# TODO: Uncomment the code below to pass the first stage
+#!/usr/bin/env ruby
 
-$stdout.print("$ ")
-command = gets().chomp
-$stdout.puts("#{command}: command not found")
+Signal.trap("INT") do
+  puts "\nInterrupted! Cleaning up..."
+  $stdout.print("Are you sure you want to exit? (y/n)")
+  $stdout.flush  
+  command = gets()
+  if command.chomp.downcase == 'y'
+    puts "Exiting..."
+    exit
+  else
+    puts "Resuming..."
+  end
+end
+
+loop do
+  $stdout.print("$ ")
+  $stdout.flush
+  command = gets().chomp
+  $stdout.puts("#{command}: command not found")
+end
