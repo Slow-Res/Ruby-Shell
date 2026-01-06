@@ -23,7 +23,7 @@ BUILTINS = {
   "exit" => ->(code = 0) { exit(code.to_i) },
   "echo" => ->(*args) { puts args.join(" ") },
   "pwd" => -> { $stdout.puts "#{Dir.pwd}" },
-  "cd" => ->(path = '.'){ Dir.chdir(path.gsub('~', ENV['HOME'])) rescue $stderr.puts("No such file or directory") },
+  "cd" => ->(path = '.'){ Dir.chdir(path.gsub('~', ENV['HOME'])) rescue $stderr.puts("cd: #{path}: No such file or directory") },
   "type" => ->(cmd = nil) { type(cmd) }
 }
 
