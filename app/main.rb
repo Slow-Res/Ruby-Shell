@@ -249,6 +249,9 @@ def setup_readline
     else
       puts
       puts matches.join("  ")
+      @tab_press_count = 0
+      $stdout.print("$ " + Readline.line_buffer)
+      $stdout.flush
       Readline.redisplay
       []
     end
