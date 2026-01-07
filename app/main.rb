@@ -119,7 +119,6 @@ def start_repl
       command_runner.call(*args)
     elsif path = find_executable(command)
       system(command, *args)
-      puts("\n")
     else
       $stderr.puts("#{command}: command not found")
     end
