@@ -1,5 +1,13 @@
 require 'shellwords'
 require 'readline'
+require 'set'
+
+@executable_cache = nil
+@executable_cache_time = nil
+EXECUTABLE_CACHE_TTL = 300
+
+@directory_cache = nil
+@cached_pwd = nil
 
 def handle_interrupt
   Signal.trap("INT") do
@@ -12,9 +20,16 @@ BUILTINS = {
   "echo" => ->(*args) { puts args.join(" ") },
   "pwd" => -> { $stdout.puts "#{Dir.pwd}" },
   "history" => -> { Readline::HISTORY.each { |entry| $stdout.puts entry } },
-  "cd" => ->(path = '.'){ Dir.chdir(path.gsub('~', ENV['HOME'])) rescue $stderr.puts("cd: #{path}: No such file or directory") },
+  "cd" => ->(path = '.'){ change_directory(path) },
   "type" => ->(cmd = nil) { type(cmd) }
 }
+
+def change_directory(path)
+  Dir.chdir(path)
+  invalidate_directory_cache
+rescue StandardError => e
+  $stderr.puts("cd: #{path}: No such file or directory")
+end
 
 def find_executable(cmd)
   ENV['PATH'].split(File::PATH_SEPARATOR)
@@ -82,22 +97,154 @@ def execute(input)
   end
 end
 
+def invalidate_directory_cache
+  @directory_cache = nil
+  @cached_pwd = nil
+end
+
+def executable_cache_expired?
+  return true if @executable_cache_time.nil?
+  Time.now - @executable_cache_time > EXECUTABLE_CACHE_TTL
+end
+
+def cached_executable_names
+  if @executable_cache.nil? || executable_cache_expired?
+    @executable_cache = build_executable_cache
+    @executable_cache_time = Time.now
+  end
+  @executable_cache
+end
+
+def build_executable_cache
+  names = Set.new
+  seen_dirs = Set.new
+
+  ENV['PATH'].split(File::PATH_SEPARATOR).each do |dir|
+    next if seen_dirs.include?(dir) || !Dir.exist?(dir)
+    seen_dirs << dir
+
+    begin
+      Dir.glob(File.join(dir, '*')).each do |path|
+        if File.executable?(path) && File.file?(path)
+          names << File.basename(path)
+        end
+      end
+    rescue Errno::EACCES, Errno::ENOENT, Errno::ENOTDIR
+      next
+    end
+  end
+
+  names.to_a.sort
+end
+
+def directory_changed?
+  current_pwd = Dir.pwd
+  changed = @cached_pwd != current_pwd
+  @cached_pwd = current_pwd if changed
+  changed
+end
+
+def cached_current_directory_options
+  if directory_changed? || @directory_cache.nil?
+    @directory_cache = build_directory_cache
+  end
+  @directory_cache
+end
+
+def build_directory_cache
+  options = []
+
+  begin
+    Dir.entries(Dir.pwd).each do |entry|
+      next if entry == '.' || entry == '..'
+
+      path = File.join(Dir.pwd, entry)
+      options << (File.directory?(path) ? "#{entry}/" : entry)
+    end
+  rescue Errno::EACCES, Errno::ENOENT
+    return []
+  end
+
+  options.sort
+end
+
+def auto_complete_options(str)
+  options = []
+
+  BUILTINS.keys.each do |cmd|
+    options << cmd if cmd.start_with?(str)
+  end
+
+  return options if options.any?
+
+  cached_current_directory_options.each do |entry|
+    options << entry if entry.start_with?(str)
+  end
+
+  return options if options.any?
+
+  options += cached_executable_names.select { |cmd| cmd.start_with?(str) }
+  options.uniq
+end
+
+def find_common_prefix(matches)
+  return matches.first if matches.size == 1
+  return '' if matches.empty?
+
+  min_length = matches.map(&:length).min
+  common_prefix = ''
+  min_length.times do |i|
+    char = matches.first[i]
+    if matches.all? { |m| m[i] == char }
+      common_prefix << char
+    else
+      break
+    end
+  end
+
+  common_prefix
+end
+
+def get_already_typed_words
+  line = Readline.line_buffer || ''
+  words = line.shellsplit rescue []
+
+  if line.end_with?(' ') || line.empty?
+    words
+  else
+    words[0...-1] || []
+  end
+end
+
 def setup_readline
   Readline.completion_append_character = ' '
   Readline.completion_proc = proc do |str|
-    matches = if str =~ /^\s*\S*$/
-                BUILTINS.keys.grep(/^#{Regexp.escape(str)}/)
-              else
-                Dir.glob("#{str}*").map do |path|
-                  File.directory?(path) ? "#{path}/" : path
-                end
-              end
-    if matches.empty?
+    already_typed = get_already_typed_words
+
+    matches = auto_complete_options(str).reject { |option|
+      clean_option = option.chomp('/')
+      already_typed.include?(clean_option) || already_typed.include?(option)
+    }.sort
+
+    case matches.size
+    when 0
       $stdout.print("\a")
       $stdout.flush
-    end
+      []
+    when 1
+      matches
+    else
+      common = find_common_prefix(matches)
+      if common.length > str.length
+        [common]
+      else
+        puts "\n" + matches.join("\t") + "\n"
+        $stdout.flush
+        Readline.redisplay
 
-    matches
+        matches
+      end
+    end
   end
 end
 
