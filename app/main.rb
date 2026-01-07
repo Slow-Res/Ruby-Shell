@@ -106,10 +106,10 @@ def start_repl
     input = $stdin.gets
     exit if input.nil?
 
-    dirty_input = input.chomp || ''
-    next if dirty_input.nil? || dirty_input.empty?
+    input = input.chomp
+    next if input.nil? || input.empty?
 
-    command, *args = parse_input(input)
+    command, args = parse_input(input)
 
     next if command.nil? || command.empty?
 
@@ -119,6 +119,7 @@ def start_repl
       command_runner.call(*args)
     elsif path = find_executable(command)
       system(command, *args)
+      puts("\n")
     else
       $stderr.puts("#{command}: command not found")
     end
