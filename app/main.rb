@@ -45,6 +45,59 @@ def type(cmd = nil)
   end
 end
 
+def parse_input(input)
+  i = 0
+  n = input.size
+
+  i += 1 while i < n && input[i] == ' '
+
+  command = ""
+  while i < n && input[i] != ' '
+    command += input[i]
+    i += 1
+  end
+
+  args = []
+
+  while i < n
+    i += 1 while i < n && input[i] == ' '
+    break if i >= n
+
+    current = ""
+
+    while i < n && input[i] != ' '
+      case input[i]
+      when "'"
+        i += 1
+        while i < n && input[i] != "'"
+          current += input[i]
+          i += 1
+        end
+        i += 1 if i < n
+      when '"'
+        i += 1
+        while i < n && input[i] != '"'
+          if input[i] == "\\" && i + 1 < n
+            current += input[i+1]
+            i += 2
+          else
+            current += input[i]
+            i += 1
+          end
+        end
+        i += 1 if i < n
+      else
+        current += input[i]
+        i += 1
+      end
+    end
+
+    args << current unless current.empty?
+  end
+
+  [command, args]
+end
+
 def start_repl
   loop do
     $stdout.write("$ ")
@@ -53,7 +106,11 @@ def start_repl
     input = $stdin.gets
     exit if input.nil?
 
-    command, *args = input.chomp.split(" ")
+    dirty_input = input.chomp || ''
+    next if dirty_input.nil? || dirty_input.empty?
+
+    command, *args = parse_input(input)
+
     next if command.nil? || command.empty?
 
     command_runner = BUILTINS[command]
