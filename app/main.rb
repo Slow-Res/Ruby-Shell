@@ -20,7 +20,7 @@ BUILTINS = {
   "echo" => ->(*args) { puts args.join(" ") },
   "pwd" => -> { $stdout.puts "#{Dir.pwd}" },
   "history" => -> { Readline::HISTORY.each { |entry| $stdout.puts entry } },
-  "cd" => ->(path = '.'){ change_directory(path) },
+  "cd" => ->(path = '.'){ change_directory(path.gsub('~', ENV['HOME'])) },
   "type" => ->(cmd = nil) { type(cmd) }
 }
 
