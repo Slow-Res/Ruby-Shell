@@ -85,13 +85,19 @@ end
 def setup_readline
   Readline.completion_append_character = ' '
   Readline.completion_proc = proc do |str|
-    if str =~ /^\s*\S*$/
-      BUILTINS.keys.grep(/^#{Regexp.escape(str)}/)
-    else
-      Dir.glob("#{str}*").map do |path|
-        File.directory?(path) ? "#{path}/" : path
-      end
+    matches = if str =~ /^\s*\S*$/
+                BUILTINS.keys.grep(/^#{Regexp.escape(str)}/)
+              else
+                Dir.glob("#{str}*").map do |path|
+                  File.directory?(path) ? "#{path}/" : path
+                end
+              end
+    if matches.empty?
+      $stdout.print("\a")
+      $stdout.flush
     end
+
+    matches
   end
 end
 
