@@ -86,6 +86,14 @@ def parse_input(input)
           end
         end
         i += 1 if i < n
+      when '\\'
+        if i + 1 < n
+          current += input[i+1]
+          i += 2
+        else
+          current += input[i]
+          i += 1
+        end
       else
         current += input[i]
         i += 1
