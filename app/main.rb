@@ -51,14 +51,53 @@ def parse_input(input)
   return ["", []] if input.nil? || input.strip.empty?
 
   tokens = input.shellsplit
-  command = tokens.first || ""
+  command = tokens.first || ''
   args = tokens[1..-1] || []
   [command, args]
 end
 
+def extract_redirect(command)
+  regex = /
+    \A
+    (.*?)                    # left side (non-greedy)
+    \s*
+    (?<!>)(\d+)?(>>|>)(?!>)  # fd + operator
+    \s*
+    (\S+)                    # right side (target)
+    \z
+  /x
+
+  match = command.match(regex)
+  return nil unless match
+
+  left, fd_str, op, right = match.captures
+
+  {
+    left: left.rstrip,
+    fd: fd_str ? fd_str.to_i : 1,
+    type: op == '>>' ? :append : :overwrite,
+    right: right
+  }
+end
+
+def execute(input )
+  command, args = parse_input(input)
+  return '' if command.nil? || command.empty?
+
+  command_runner = BUILTINS[command]
+
+  if command_runner
+    command_runner.call(*args)
+  elsif find_executable(command)
+    system(command, *args)
+  else
+    $stderr.puts("#{command}: command not found")
+  end
+end
+
 def start_repl
   loop do
-    $stdout.write("$ ")
+    $stdout.write('$ ')
     $stdout.flush
 
     input = $stdin.gets
@@ -67,18 +106,32 @@ def start_repl
     input = input.chomp
     next if input.nil? || input.empty?
 
-    command, args = parse_input(input)
+    redirect = extract_redirect(input)
+    if redirect
+      file = File.open(redirect[:right], redirect[:type] == :append ? 'a' : 'w')
 
-    next if command.nil? || command.empty?
+      case redirect[:fd]
+      when 1
+        original = $stdout.dup
+        $stdout.reopen(file)
+      when 2
+        original = $stderr.dup
+        $stderr.reopen(file)
+      end
 
-    command_runner = BUILTINS[command]
+      execute(redirect[:left])
+      case redirect[:fd]
+      when 1
+        $stdout.reopen(original)
+        original.close
+      when 2
+        $stderr.reopen(original)
+        original.close
+      end
 
-    if command_runner
-      command_runner.call(*args)
-    elsif path = find_executable(command)
-      system(command, *args)
+      file.close
     else
-      $stderr.puts("#{command}: command not found")
+      execute(input)
     end
   end
 end
