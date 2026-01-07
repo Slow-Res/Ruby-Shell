@@ -1,23 +1,9 @@
 require 'shellwords'
+require 'readline'
 
 def handle_interrupt
   Signal.trap("INT") do
-    $stdout.print("\nAre you sure you want to exit? (y/n) ")
-    $stdout.flush
-    begin
-      command = gets()
-      if command&.chomp&.downcase == 'y'
-        puts "Exiting..."
-        exit
-      else
-        puts "Resuming..."
-        $stdout.write("$ ")
-        $stdout.flush
-      end
-    rescue
-      puts "\nExiting..."
-      exit
-    end
+    puts "\n\nInterrupt received. Press Ctrl-D to exit or Enter to continue."
   end
 end
 
@@ -25,6 +11,7 @@ BUILTINS = {
   "exit" => ->(code = 0) { exit(code.to_i) },
   "echo" => ->(*args) { puts args.join(" ") },
   "pwd" => -> { $stdout.puts "#{Dir.pwd}" },
+  "history" => -> { Readline::HISTORY.each { |entry| $stdout.puts entry } },
   "cd" => ->(path = '.'){ Dir.chdir(path.gsub('~', ENV['HOME'])) rescue $stderr.puts("cd: #{path}: No such file or directory") },
   "type" => ->(cmd = nil) { type(cmd) }
 }
@@ -80,7 +67,7 @@ def extract_redirect(command)
   }
 end
 
-def execute(input )
+def execute(input)
   command, args = parse_input(input)
   return '' if command.nil? || command.empty?
 
@@ -95,16 +82,29 @@ def execute(input )
   end
 end
 
+def setup_readline
+  Readline.completion_append_character = ' '
+  Readline.completion_proc = proc do |str|
+    if str =~ /^\s*\S*$/
+      BUILTINS.keys.grep(/^#{Regexp.escape(str)}/)
+    else
+      Dir.glob("#{str}*").map do |path|
+        File.directory?(path) ? "#{path}/" : path
+      end
+    end
+  end
+end
+
 def start_repl
   loop do
-    $stdout.write('$ ')
-    $stdout.flush
-
-    input = $stdin.gets
+    input = Readline.readline('$ ', true)
     exit if input.nil?
 
     input = input.chomp
-    next if input.nil? || input.empty?
+    if input.nil? || input.empty?
+      Readline::HISTORY.pop
+      next
+    end
 
     redirect = extract_redirect(input)
     if redirect
@@ -138,6 +138,7 @@ end
 
 def main
   handle_interrupt
+  setup_readline
   start_repl
 end
 
