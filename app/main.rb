@@ -78,8 +78,14 @@ def parse_input(input)
         i += 1
         while i < n && input[i] != '"'
           if input[i] == "\\" && i + 1 < n
-            current += input[i+1]
-            i += 2
+            next_char = input[i+1]
+            if next_char == '"' || next_char == '\\' || next_char == '$' || next_char == '`'
+              current += next_char
+              i += 2
+            else
+              current += input[i]
+              i += 1
+            end
           else
             current += input[i]
             i += 1
@@ -87,7 +93,7 @@ def parse_input(input)
         end
         i += 1 if i < n
       when '\\'
-        if i + 1 < n
+        if i + 1 < n && input[i+1] != ' '
           current += input[i+1]
           i += 2
         else
