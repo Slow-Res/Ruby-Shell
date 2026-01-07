@@ -1,3 +1,5 @@
+require 'shellwords'
+
 def handle_interrupt
   Signal.trap("INT") do
     $stdout.print("\nAre you sure you want to exit? (y/n) ")
@@ -47,94 +49,11 @@ end
 
 def parse_input(input)
   return ["", []] if input.nil? || input.strip.empty?
-  tokens = []
-  scanner = input.strip
-  while !scanner.empty?
-    # Skip leading spaces
-    scanner = scanner.sub(/\A\s+/, '')
-    break if scanner.empty?
-    
-    token = nil
-    
-    # Check for quoted tokens first
-    case scanner[0]
-    when "'"
-      # Single-quoted
-      pos = 1
-      while pos < scanner.length
-        if scanner[pos] == '\\' && pos + 1 < scanner.length && scanner[pos + 1] == "'"
-          pos += 2
-        elsif scanner[pos] == "'"
-          token = scanner[1...pos]
-          token.gsub!(/\\'/, "'")
-          scanner = scanner[pos + 1..-1]
-          break
-        else
-          pos += 1
-        end
-      end
-      
-      # If no closing quote found
-      unless token
-        token = scanner[1..-1].gsub(/\\'/, "'")
-        scanner = ""
-      end
-      
-    when '"'
-      # Double-quoted  
-      pos = 1
-      while pos < scanner.length
-        if scanner[pos] == '\\'
-          pos += 2
-        elsif scanner[pos] == '"'
-          content = scanner[1...pos]
-          # Process escapes
-          content.gsub!(/\\./) do |match|
-            case match[1]
-            when 'n' then "\n"
-            when 't' then "\t"
-            when 'r' then "\r"
-            when '\\', '"', '$', '`' then match[1]
-            else match
-            end
-          end
-          token = content
-          scanner = scanner[pos + 1..-1]
-          break
-        else
-          pos += 1
-        end
-      end
-      
-      # If no closing quote found
-      unless token
-        token = scanner[1..-1].gsub(/\\(.)/, '\1')
-        scanner = ""
-      end
-      
-    else
-      # Unquoted - parse until space (not preceded by backslash)
-      pos = 0
-      while pos < scanner.length
-        if scanner[pos] == '\\'
-          pos += 2  # Skip backslash and escaped character
-        elsif scanner[pos] == ' '
-          break
-        else
-          pos += 1
-        end
-      end
-      
-      token = scanner[0...pos]
-      token.gsub!(/\\(.)/, '\1')
-      scanner = scanner[pos..-1]
-    end
-    
-    tokens << token if token && !token.empty?
-  end
-  
-  return ["", []] if tokens.empty?
-  [tokens[0], tokens[1..-1]]
+
+  tokens = input.shellsplit
+  command = tokens.first || ""
+  args = tokens[1..-1] || []
+  [command, args]
 end
 
 def start_repl
