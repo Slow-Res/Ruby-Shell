@@ -217,39 +217,40 @@ def get_already_typed_words
 end
 
 def setup_readline
-  @last_completion_prefix = nil
-  @tab_press_count = 0
-
+  last_completion_prefix = nil
+  tab_press_count = 0
   Readline.completion_append_character = ' '
-
   Readline.completion_proc = proc do |str|
-    if @last_completion_prefix != str
-      @tab_press_count = 0
-      @last_completion_prefix = str
+    already_typed = get_already_typed_words
+    if last_completion_prefix != str
+      tab_press_count = 0
+      last_completion_prefix = str
     end
-
-    @tab_press_count += 1
-
-    matches = auto_complete_options(str).sort
+    tab_press_count += 1
+    matches = auto_complete_options(str).reject { |option|
+      clean_option = option.chomp('/')
+      already_typed.include?(clean_option) || already_typed.include?(option)
+    }.sort
 
     if matches.empty?
       $stdout.print("\a")
       $stdout.flush
-      return []
-    end
-
-    if matches.size == 1
-      return matches
-    end
-
-    if @tab_press_count == 1
-      $stdout.print("\a")
-      $stdout.flush
       []
+    elsif matches.size == 1
+      matches
+    elsif tab_press_count == 1
+      common = find_common_prefix(matches)
+      if common.length > str.length
+        [common]
+      else
+        $stdout.print("\a")
+        $stdout.flush
+        []
+      end
     else
       puts
       puts matches.join("  ")
-      @tab_press_count = 0
+      tab_press_count = 0
       $stdout.print("$ " + Readline.line_buffer)
       $stdout.flush
       Readline.redisplay
