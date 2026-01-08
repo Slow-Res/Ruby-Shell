@@ -219,7 +219,7 @@ end
 def setup_readline
   last_completion_prefix = nil
   tab_press_count = 0
-  Readline.completion_append_character = ' '
+
   Readline.completion_proc = proc do |str|
     already_typed = get_already_typed_words
     if last_completion_prefix != str
@@ -237,8 +237,10 @@ def setup_readline
       $stdout.flush
       []
     elsif matches.size == 1
+      Readline.completion_append_character = ' '
       matches
     elsif tab_press_count == 1
+      Readline.completion_append_character = nil
       common = find_common_prefix(matches)
       if common.length > str.length
         [common]
