@@ -233,6 +233,7 @@ def setup_readline
     }.sort
 
     if matches.empty?
+      Readline.completion_append_character = nil
       $stdout.print("\a")
       $stdout.flush
       []
@@ -242,18 +243,17 @@ def setup_readline
     elsif tab_press_count == 1
       common = find_common_prefix(matches)
       if common.length > str.length
-        if matches.size == 1
-          Readline.completion_append_character = ' '
-        else
-          Readline.completion_append_character = nil
-        end
+        final_matches = matches.select { |m| m == common }
+        Readline.completion_append_character = final_matches.size == 1 ? ' ' : nil
         [common]
       else
+        Readline.completion_append_character = nil
         $stdout.print("\a")
         $stdout.flush
         []
       end
     else
+      Readline.completion_append_character = nil
       puts
       puts matches.join("  ")
       tab_press_count = 0
