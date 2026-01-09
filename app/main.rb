@@ -19,7 +19,7 @@ BUILTINS = {
   "exit" => ->(code = 0) { exit(code.to_i) },
   "echo" => ->(*args) { puts args.join(" ") },
   "pwd" => -> { $stdout.puts "#{Dir.pwd}" },
-  "history" => -> { Readline::HISTORY.each.with_index { |entry, i| $stdout.puts "#{i} #{entry}" } },
+  "history" => ->(*args) { display_history(*args) },
   "cd" => ->(path = '.'){ change_directory(path.gsub('~', ENV['HOME'])) },
   "type" => ->(cmd = nil) { type(cmd) }
 }
@@ -46,6 +46,18 @@ def type(cmd = nil)
     $stdout.puts "#{cmd} is #{path}"
   else
     $stderr.puts("#{cmd}: not found")
+  end
+end
+
+def display_history(*args)
+  if args.empty?
+    Readline::HISTORY.each.with_index { |entry, i| $stdout.puts "#{i} #{entry}" }
+  else
+    n = args.first.to_i
+    start_index = [Readline::HISTORY.length - n, 0].max
+    Readline::HISTORY[start_index..-1].each.with_index do |entry, i|
+      $stdout.puts "#{start_index + i} #{entry}"
+    end
   end
 end
 
