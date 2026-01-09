@@ -82,18 +82,48 @@ def extract_redirect(command)
   }
 end
 
-def execute(input)
+def has_pipe?(input)
+  input.include?('|')
+end
+
+def parse_pipeline(input)
+  # Split by pipe, but be careful of escaped pipes if needed
+  commands = input.split('|').map(&:strip)
+  commands
+end
+
+def execute(input, capture_output: false)
   command, args = parse_input(input)
   return '' if command.nil? || command.empty?
 
   command_runner = BUILTINS[command]
 
   if command_runner
-    command_runner.call(*args)
+    if capture_output
+      # Capture stdout for builtins
+      original_stdout = $stdout
+      $stdout = StringIO.new
+      begin
+        command_runner.call(*args)
+        $stdout.string
+      ensure
+        $stdout = original_stdout
+      end
+    else
+      command_runner.call(*args)
+      ''
+    end
   elsif find_executable(command)
-    system(command, *args)
+    if capture_output
+      output = `#{command} #{args.map { |a| Shellwords.escape(a) }.join(' ')} 2>&1`
+      output
+    else
+      system(command, *args)
+      ''
+    end
   else
     $stderr.puts("#{command}: command not found")
+    ''
   end
 end
 
@@ -239,6 +269,77 @@ def get_completion_result(str, already_typed, tab_press_count)
   end
 end
 
+def execute_pipeline(input)
+  commands = parse_pipeline(input)
+  return if commands.empty?
+
+  # Check last command for redirects
+  last_command = commands[-1]
+  redirect = extract_redirect(last_command)
+  
+  # Remove redirect from last command if it exists
+  last_command = redirect[:left] if redirect
+
+  # For proper piping, we delegate to system for external commands
+  if commands.size > 1
+    # Build the full pipeline command
+    pipeline_cmd = commands.join(' | ')
+    
+    if redirect
+      file = File.open(redirect[:right], redirect[:type] == :append ? 'a' : 'w')
+      case redirect[:fd]
+      when 1
+        original = $stdout.dup
+        $stdout.reopen(file)
+      when 2
+        original = $stderr.dup
+        $stderr.reopen(file)
+      end
+      
+      system(pipeline_cmd)
+      
+      case redirect[:fd]
+      when 1
+        $stdout.reopen(original)
+        original.close
+      when 2
+        $stderr.reopen(original)
+        original.close
+      end
+      file.close
+    else
+      system(pipeline_cmd)
+    end
+  else
+    # Single command, treat as normal execute
+    if redirect
+      file = File.open(redirect[:right], redirect[:type] == :append ? 'a' : 'w')
+      case redirect[:fd]
+      when 1
+        original = $stdout.dup
+        $stdout.reopen(file)
+      when 2
+        original = $stderr.dup
+        $stderr.reopen(file)
+      end
+      
+      execute(last_command)
+      
+      case redirect[:fd]
+      when 1
+        $stdout.reopen(original)
+        original.close
+      when 2
+        $stderr.reopen(original)
+        original.close
+      end
+      file.close
+    else
+      execute(last_command)
+    end
+  end
+end
+
 def setup_readline
   last_completion_prefix = nil
   tab_press_count = 0
@@ -284,32 +385,36 @@ def start_repl
       next
     end
 
-    redirect = extract_redirect(input)
-    if redirect
-      file = File.open(redirect[:right], redirect[:type] == :append ? 'a' : 'w')
-
-      case redirect[:fd]
-      when 1
-        original = $stdout.dup
-        $stdout.reopen(file)
-      when 2
-        original = $stderr.dup
-        $stderr.reopen(file)
-      end
-
-      execute(redirect[:left])
-      case redirect[:fd]
-      when 1
-        $stdout.reopen(original)
-        original.close
-      when 2
-        $stderr.reopen(original)
-        original.close
-      end
-
-      file.close
+    if has_pipe?(input)
+      execute_pipeline(input)
     else
-      execute(input)
+      redirect = extract_redirect(input)
+      if redirect
+        file = File.open(redirect[:right], redirect[:type] == :append ? 'a' : 'w')
+
+        case redirect[:fd]
+        when 1
+          original = $stdout.dup
+          $stdout.reopen(file)
+        when 2
+          original = $stderr.dup
+          $stderr.reopen(file)
+        end
+
+        execute(redirect[:left])
+        case redirect[:fd]
+        when 1
+          $stdout.reopen(original)
+          original.close
+        when 2
+          $stderr.reopen(original)
+          original.close
+        end
+
+        file.close
+      else
+        execute(input)
+      end
     end
   end
 end
