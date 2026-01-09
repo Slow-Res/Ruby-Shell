@@ -240,9 +240,13 @@ def setup_readline
       Readline.completion_append_character = ' '
       matches
     elsif tab_press_count == 1
-      Readline.completion_append_character = nil
       common = find_common_prefix(matches)
       if common.length > str.length
+        if matches.include?(common)
+          Readline.completion_append_character = ' '
+        else
+          Readline.completion_append_character = nil
+        end
         [common]
       else
         $stdout.print("\a")
