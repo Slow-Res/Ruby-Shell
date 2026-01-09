@@ -216,6 +216,29 @@ def get_already_typed_words
   end
 end
 
+def get_completion_result(str, already_typed, tab_press_count)
+  matches = auto_complete_options(str).reject { |option|
+    clean_option = option.chomp('/')
+    already_typed.include?(clean_option) || already_typed.include?(option)
+  }.sort
+
+  if matches.empty?
+    { type: :no_matches }
+  elsif matches.size == 1
+    { type: :single_match, completion: matches.first, add_space: true }
+  elsif tab_press_count == 1
+    common = find_common_prefix(matches)
+    if common.length > str.length
+      add_space = (matches.size == 1)
+      { type: :partial_completion, completion: common, add_space: add_space }
+    else
+      { type: :no_progress }
+    end
+  else
+    { type: :show_matches, matches: matches }
+  end
+end
+
 def setup_readline
   last_completion_prefix = nil
   tab_press_count = 0
@@ -227,35 +250,20 @@ def setup_readline
       last_completion_prefix = str
     end
     tab_press_count += 1
-    matches = auto_complete_options(str).reject { |option|
-      clean_option = option.chomp('/')
-      already_typed.include?(clean_option) || already_typed.include?(option)
-    }.sort
+    result = get_completion_result(str, already_typed, tab_press_count)
 
-    if matches.empty?
-      Readline.completion_append_character = nil
+    case result[:type]
+    when :no_matches, :no_progress
       $stdout.print("\a")
       $stdout.flush
       []
-    elsif matches.size == 1
-      Readline.completion_append_character = ' '
-      matches
-    elsif tab_press_count == 1
-      common = find_common_prefix(matches)
-      if common.length > str.length
-        final_matches = matches.select { |m| m == common }
-        Readline.completion_append_character = final_matches.size == 1 ? ' ' : nil
-        [common]
-      else
-        Readline.completion_append_character = nil
-        $stdout.print("\a")
-        $stdout.flush
-        []
-      end
-    else
-      Readline.completion_append_character = nil
+    when :single_match, :partial_completion
+      completion = result[:completion]
+      completion += " " if result[:add_space]
+      [completion]
+    when :show_matches
       puts
-      puts matches.join("  ")
+      puts result[:matches].join("  ")
       tab_press_count = 0
       $stdout.print("$ " + Readline.line_buffer)
       $stdout.flush
