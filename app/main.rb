@@ -242,7 +242,7 @@ def setup_readline
     elsif tab_press_count == 1
       common = find_common_prefix(matches)
       if common.length > str.length
-        if matches.include?(common)
+        if matches.size == 1 || matches.include?(common)
           Readline.completion_append_character = ' '
         else
           Readline.completion_append_character = nil
