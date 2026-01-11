@@ -56,6 +56,8 @@ def display_history(*args)
     read_history_file(args[1])
   elsif args[0] == '-w' && args[1]
     write_history_file(args[1])
+  elsif args[0] == '-a' && args[1]
+    append_history_file(args[1])
   else
     n = args.first.to_i
     start_index = [Readline::HISTORY.length - n, 0].max
@@ -76,6 +78,14 @@ end
 
 def write_history_file(filepath)
   File.open(filepath, 'w') do |file|
+    Readline::HISTORY.each do |entry|
+      file.puts(entry)
+    end
+  end
+end
+
+def append_history_file(filepath)
+  File.open(filepath, 'a') do |file|
     Readline::HISTORY.each do |entry|
       file.puts(entry)
     end
