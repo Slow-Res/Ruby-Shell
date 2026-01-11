@@ -52,11 +52,32 @@ end
 def display_history(*args)
   if args.empty?
     Readline::HISTORY.each.with_index { |entry, i| $stdout.puts "#{i} #{entry}" }
+  elsif args[0] == '-r' && args[1]
+    read_history_file(args[1])
+  elsif args[0] == '-w' && args[1]
+    write_history_file(args[1])
   else
     n = args.first.to_i
     start_index = [Readline::HISTORY.length - n, 0].max
     Readline::HISTORY[start_index..-1].each.with_index do |entry, i|
       $stdout.puts "#{start_index + i} #{entry}"
+    end
+  end
+end
+
+def read_history_file(filepath)
+  return unless File.exist?(filepath)
+
+  File.readlines(filepath).each do |line|
+    line = line.chomp
+    Readline::HISTORY << line unless line.empty?
+  end
+end
+
+def write_history_file(filepath)
+  File.open(filepath, 'w') do |file|
+    Readline::HISTORY.each do |entry|
+      file.puts(entry)
     end
   end
 end
@@ -433,7 +454,9 @@ end
 
 def main
   handle_interrupt
+  read_history_file(ENV['HISTFILE']) if ENV['HISTFILE']
   setup_readline
+  at_exit { write_history_file(ENV['HISTFILE']) } if ENV['HISTFILE']
   start_repl
 end
 
