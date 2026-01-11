@@ -9,6 +9,8 @@ EXECUTABLE_CACHE_TTL = 300
 @directory_cache = nil
 @cached_pwd = nil
 
+@last_appended_history_count = 0
+
 def handle_interrupt
   Signal.trap("INT") do
     puts "\n\nInterrupt received. Press Ctrl-D to exit or Enter to continue."
@@ -86,10 +88,11 @@ end
 
 def append_history_file(filepath)
   File.open(filepath, 'a') do |file|
-    Readline::HISTORY.each do |entry|
+    Readline::HISTORY[@last_appended_history_count..-1].each do |entry|
       file.puts(entry)
     end
   end
+  @last_appended_history_count = Readline::HISTORY.length
 end
 
 def parse_input(input)
